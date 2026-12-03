@@ -1,0 +1,72 @@
+<figure id="lem-figure" class="fig lem">
+  <div class="fig-legend">
+    <span><i class="lem-swatch" style="background: var(--fig-blue)"></i>tangent vector θ (Lie algebra)</span>
+    <span><i class="lem-swatch" style="background: var(--fig-green)"></i>Exp(θ): wrap it onto the circle</span>
+    <span><i class="lem-swatch" style="background: var(--fig-orange)"></i>add in the plane, then normalize</span>
+  </div>
+  <svg class="fig-svg fig-svg-wide lem-svg" viewBox="0 0 760 330" role="img" aria-label="SO(2) as the unit circle. A vertical tangent line touches the circle at the identity. The exponential map wraps a tangent vector of length theta onto the circle as an arc of the same length, while adding the vector in the plane and normalizing lands at the smaller angle arctan theta.">
+    <defs>
+      <marker id="lem-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0,0 L10,5 L0,10 z" fill="#0366d6"></path>
+      </marker>
+    </defs>
+    <line x1="110" y1="250" x2="300" y2="250" stroke="#d0d7de"></line>
+    <line x1="200" y1="160" x2="200" y2="315" stroke="#d0d7de"></line>
+    <circle cx="200" cy="250" r="70" fill="none" stroke="#24292e" stroke-width="1.5"></circle>
+    <line x1="270" y1="300" x2="270" y2="22" stroke="#586069" stroke-dasharray="5 4"></line>
+    <text x="278" y="30" class="lem-note">tangent line at the identity</text>
+    <text x="140" y="196" class="lem-note" text-anchor="end">SO(2): unit circle</text>
+    <line id="lem-ray" x1="200" y1="250" x2="270" y2="250" stroke="#e36209" stroke-dasharray="3 3"></line>
+    <line id="lem-radius" x1="200" y1="250" x2="270" y2="250" stroke="#22863a"></line>
+    <path id="lem-arc" d="" fill="none" stroke="#22863a" stroke-width="4" stroke-linecap="round"></path>
+    <line id="lem-vec" x1="270" y1="250" x2="270" y2="250" stroke="#0366d6" stroke-width="3" marker-end="url(#lem-arrow)"></line>
+    <circle id="lem-proj" cx="270" cy="250" r="5" fill="#e36209"></circle>
+    <circle id="lem-exp" cx="270" cy="250" r="5.5" fill="#22863a"></circle>
+    <circle cx="270" cy="250" r="4.5" fill="#fff" stroke="#24292e" stroke-width="1.5"></circle>
+    <text x="278" y="268" class="lem-note">identity (1, 0)</text>
+
+    <text x="430" y="70" id="lem-r1">θ = 1.00 rad</text>
+    <text x="430" y="100" id="lem-r2" fill="#22863a">Exp: angle θ = 1.00 rad, arc length = θ</text>
+    <text x="430" y="130" id="lem-r3" fill="#e36209">normalize: angle atan θ = 0.79 rad</text>
+    <text x="430" y="160" id="lem-r4">error of the naive update: 0.21 rad</text>
+    <text x="430" y="210" class="lem-note">For small θ both agree: the tangent line hugs the circle.</text>
+    <text x="430" y="230" class="lem-note">Exp keeps the length of the step, so a step of θ</text>
+    <text x="430" y="250" class="lem-note">always means a rotation by θ. The naive update</text>
+    <text x="430" y="270" class="lem-note">shrinks large steps and can never pass 90°.</text>
+  </svg>
+  <label class="fig-control">Tangent vector θ (rad) <input type="range" id="lem-slider" min="0" max="3" step="0.05" value="1"></label>
+  {% if include.caption %}<figcaption>{{ include.caption | markdownify | remove: "<p>" | remove: "</p>" | strip }}</figcaption>{% endif %}
+</figure>
+<style>
+  .lem-svg .lem-note { font-size: 12px; fill: var(--fig-muted); }
+  .lem-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+</style>
+<script>
+  (function () {
+    var slider = document.getElementById('lem-slider');
+    if (!slider) return;
+    var CX = 200, CY = 250, R = 70;
+    function $(id) { return document.getElementById(id); }
+    function pt(a) { return [CX + R * Math.cos(a), CY - R * Math.sin(a)]; }
+    function set(node, attrs) { for (var k in attrs) node.setAttribute(k, attrs[k]); }
+    function update() {
+      var th = parseFloat(slider.value);
+      var tip = CY - R * th;
+      set($('lem-vec'), { y2: th > 0.08 ? tip + 2 : CY });
+      var e = pt(th);
+      var large = th > Math.PI ? 1 : 0;
+      $('lem-arc').setAttribute('d', 'M' + (CX + R) + ',' + CY + ' A' + R + ',' + R + ' 0 ' + large + ' 0 ' + e[0] + ',' + e[1]);
+      set($('lem-exp'), { cx: e[0], cy: e[1] });
+      set($('lem-radius'), { x2: e[0], y2: e[1] });
+      var a = Math.atan(th), p = pt(a);
+      set($('lem-proj'), { cx: p[0], cy: p[1] });
+      set($('lem-ray'), { x2: CX + R, y2: tip });
+      $('lem-r1').textContent = 'θ = ' + th.toFixed(2) + ' rad (' + (th * 180 / Math.PI).toFixed(0) + '°)';
+      $('lem-r2').textContent = 'Exp: angle θ = ' + th.toFixed(2) + ' rad, arc length = θ';
+      $('lem-r3').textContent = 'normalize: angle atan θ = ' + a.toFixed(2) + ' rad';
+      $('lem-r4').textContent = 'error of the naive update: ' + (th - a).toFixed(2) + ' rad (' + ((th - a) * 180 / Math.PI).toFixed(0) + '°)';
+    }
+    slider.addEventListener('input', update);
+    update();
+  })();
+</script>

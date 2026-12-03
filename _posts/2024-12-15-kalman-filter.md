@@ -3,7 +3,7 @@ title: Kalman Filter and Extended Kalman Filter
 published: true
 date: 2024-12-15
 author: "Guoxiang (Shawn) Zhou"
-categories: [technology]
+categories: [technology, state-estimation]
 ---
 
 * TOC

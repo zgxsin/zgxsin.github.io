@@ -1,0 +1,115 @@
+<figure id="ban-figure" class="fig ban">
+  <div class="fig-legend">
+    <span><i class="ban-swatch" style="background: var(--fig-faint)"></i>sampled end positions</span>
+    <span><i class="ban-swatch" style="background: var(--fig-blue)"></i>2σ contour of the Gaussian in the tangent space, mapped by Exp</span>
+    <span><i class="ban-swatch" style="background: var(--fig-red)"></i>2σ ellipse of a Gaussian fitted in x, y</span>
+  </div>
+  <svg class="fig-svg fig-svg-wide ban-svg" viewBox="0 0 760 380" role="img" aria-label="A planar robot drives 4 meters with uncertain heading. Its sampled end positions form a curved banana shape. A Gaussian defined in the tangent space of SE(2) and mapped through the exponential follows the banana, while a Gaussian ellipse fitted in x and y covers empty space and misses the tips.">
+    <rect x="20" y="8" width="320" height="364" fill="#fff" stroke="#d0d7de" rx="4"></rect>
+    <g id="ban-plot"></g>
+    <text x="370" y="60" id="ban-r1">heading noise σθ = 40°</text>
+    <text x="370" y="90" id="ban-r3" fill="#d73a49">x, y mean is 0.00 m from the mean pose</text>
+    <text x="370" y="140" class="ban-note">Pose X = Exp(τ), with τ = (ρx, ρy, θ) Gaussian in</text>
+    <text x="370" y="158" class="ban-note">the tangent space: mean (4 m, 0, 0), σρx = 0.2 m,</text>
+    <text x="370" y="176" class="ban-note">σρy = 0.05 m. Each sample is a constant-curvature arc.</text>
+    <text x="370" y="204" class="ban-note">Black: start pose. Blue triangle: mean pose.</text>
+    <text x="370" y="234" class="ban-note">Small σθ: both shapes agree, the banana is straight.</text>
+    <text x="370" y="252" class="ban-note">Large σθ: the x, y ellipse covers empty space, misses</text>
+    <text x="370" y="270" class="ban-note">the tips, and its mean (red cross) is off the banana.</text>
+  </svg>
+  <label class="fig-control">Heading noise σθ (deg) <input type="range" id="ban-slider" min="1" max="45" step="1" value="40"></label>
+  {% if include.caption %}<figcaption>{{ include.caption | markdownify | remove: "<p>" | remove: "</p>" | strip }}</figcaption>{% endif %}
+</figure>
+<style>
+  .ban-svg .ban-note { font-size: 12px; fill: var(--fig-muted); }
+  .ban-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+</style>
+<script>
+  (function () {
+    var slider = document.getElementById('ban-slider');
+    var plot = document.getElementById('ban-plot');
+    if (!slider || !plot) return;
+    var NS = 'http://www.w3.org/2000/svg';
+    var N = 500, L = 4, SX = 0.2, SY = 0.05;
+    function X(x) { return 30 + (x + 0.6) * 55; }
+    function Y(y) { return 190 - y * 55; }
+
+    // Seeded standard normals so the cloud only stretches when the slider moves.
+    var seed = 7;
+    function rand() {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    }
+    function gauss() { return Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand()); }
+    var Z = [];
+    for (var i = 0; i < N; i++) Z.push([gauss(), gauss(), gauss()]);
+
+    // SE(2) exponential: t = V(theta) rho.
+    function exp2(rx, ry, th) {
+      var a, b;
+      if (Math.abs(th) < 1e-6) { a = 1 - th * th / 6; b = th / 2; }
+      else { a = Math.sin(th) / th; b = (1 - Math.cos(th)) / th; }
+      return [a * rx - b * ry, b * rx + a * ry];
+    }
+
+    function el(name, attrs) {
+      var n = document.createElementNS(NS, name);
+      for (var k in attrs) n.setAttribute(k, attrs[k]);
+      plot.appendChild(n);
+      return n;
+    }
+    function robot(x, y, h, color) {
+      var c = Math.cos(h), s = Math.sin(h), pts = [[0.28, 0], [-0.16, 0.13], [-0.16, -0.13]];
+      el('polygon', {
+        points: pts.map(function (p) { return X(x + c * p[0] - s * p[1]) + ',' + Y(y + s * p[0] + c * p[1]); }).join(' '),
+        fill: color
+      });
+    }
+
+    function update() {
+      var deg = parseFloat(slider.value), st = deg * Math.PI / 180;
+      while (plot.firstChild) plot.removeChild(plot.firstChild);
+      el('line', { x1: X(-0.5), y1: Y(0), x2: X(4.7), y2: Y(0), stroke: '#eaecef' });
+      el('line', { x1: X(0), y1: Y(-3.2), x2: X(0), y2: Y(3.2), stroke: '#eaecef' });
+
+      var P = Z.map(function (z) { return exp2(L + SX * z[0], SY * z[1], st * z[2]); });
+      P.forEach(function (p) { el('circle', { cx: X(p[0]), cy: Y(p[1]), r: 1.8, fill: '#959da5', 'fill-opacity': 0.6 }); });
+
+      // Tangent-space 2-sigma contour in the (rho_x, theta) plane, mapped through Exp.
+      var d = '';
+      for (var k = 0; k <= 120; k++) {
+        var t = 2 * Math.PI * k / 120;
+        var q = exp2(L + 2 * SX * Math.cos(t), 0, 2 * st * Math.sin(t));
+        d += (k ? 'L' : 'M') + X(q[0]).toFixed(1) + ',' + Y(q[1]).toFixed(1);
+      }
+      el('path', { d: d, fill: 'none', stroke: '#0366d6', 'stroke-width': 2 });
+
+      // Gaussian fitted in x, y: sample mean and covariance, 2-sigma ellipse via Cholesky.
+      var mx = 0, my = 0;
+      P.forEach(function (p) { mx += p[0]; my += p[1]; });
+      mx /= N; my /= N;
+      var cxx = 0, cxy = 0, cyy = 0;
+      P.forEach(function (p) { var dx = p[0] - mx, dy = p[1] - my; cxx += dx * dx; cxy += dx * dy; cyy += dy * dy; });
+      cxx /= N - 1; cxy /= N - 1; cyy /= N - 1;
+      var l11 = Math.sqrt(cxx), l21 = cxy / l11, l22 = Math.sqrt(Math.max(cyy - l21 * l21, 1e-12));
+      var e = '';
+      for (var j = 0; j <= 120; j++) {
+        var u = 2 * Math.PI * j / 120, a = 2 * Math.cos(u), b = 2 * Math.sin(u);
+        e += (j ? 'L' : 'M') + X(mx + l11 * a).toFixed(1) + ',' + Y(my + l21 * a + l22 * b).toFixed(1);
+      }
+      el('path', { d: e, fill: 'none', stroke: '#d73a49', 'stroke-width': 1.8, 'stroke-dasharray': '6 4' });
+      el('path', { d: 'M' + (X(mx) - 6) + ',' + (Y(my) - 6) + 'l12,12 M' + (X(mx) - 6) + ',' + (Y(my) + 6) + 'l12,-12', stroke: '#d73a49', 'stroke-width': 2.5 });
+
+      robot(0, 0, 0, '#24292e');
+      robot(L, 0, 0, '#0366d6');
+      el('text', { x: X(0), y: Y(0) + 22, 'text-anchor': 'middle', class: 'ban-note' }).textContent = 'start';
+
+      document.getElementById('ban-r1').textContent = 'heading noise σθ = ' + deg.toFixed(0) + '°';
+      document.getElementById('ban-r3').textContent = 'x, y mean is ' + Math.hypot(mx - L, my).toFixed(2) + ' m from the mean pose';
+    }
+    slider.addEventListener('input', update);
+    update();
+  })();
+</script>
